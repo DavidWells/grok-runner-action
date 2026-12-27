@@ -1,0 +1,37 @@
+# Starts a Grok Build (Cursor) cloud agent for a @grok mention on an Issue/PR, or for a
+# workflow_dispatch request, then reports its reply and pull request on the thread.
+name: 'Grok Runner'
+description: 'Start Grok Build (Cursor) cloud agents from @grok mentions on Issues and PRs'
+author: 'David Wells'
+branding:
+  icon: 'zap'
+  color: 'gray-dark'
+
+inputs:
+  grok-api-key:
+    description: 'Grok Build API key (GROK_API_KEY). The agent runs on and bills to its account'
+    required: true
+  github-token:
+    description: 'Token for reading PRs and writing status comments'
+    required: false
+    default: ${{ github.token }}
+  model:
+    description: 'Model id from GET /v1/models. Empty uses the account default'
+    required: false
+    default: ''
+  wait-minutes:
+    description: 'How long to wait for the agent. It keeps running after that, but its result is not posted'
+    required: false
+    default: '50'
+
+outputs:
+  status:
+    description: 'FINISHED, ERROR, CANCELLED, EXPIRED, SKIPPED, or the live status when the wait ran out'
+  agent-url:
+    description: 'Link to the agent'
+  pr-url:
+    description: 'Pull request the agent opened, if any'
+
+runs:
+  using: node24
+  main: src/index.js

@@ -1,0 +1,44 @@
+# Starts a Grok Build (Cursor) cloud agent for @grok mentions on Issues/PRs via
+# DavidWells/grok-runner-action. Installed as .github/workflows/grok.yml.
+
+name: Grok
+
+on:
+  workflow_dispatch:
+    inputs:
+      trigger_text:
+        description: 'What the agent should do'
+        required: true
+        type: string
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+jobs:
+  grok:
+    # Cheap prefilter; the action checks who is asking
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.comment.body, '@grok') ||
+      contains(github.event.review.body, '@grok') ||
+      (github.event_name == 'issues' &&
+        (contains(github.event.issue.body, '@grok') || contains(github.event.issue.title, '@grok')))
+    runs-on: ubuntu-latest
+    # Must exceed the action's wait-minutes (50) so it can report before the job ends
+    timeout-minutes: 60
+    # One run per Issue/PR, so a second mention continues the first one's agent
+    concurrency:
+      group: grok-${{ github.event.issue.number || github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: false
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: DavidWells/grok-runner-action@v1
+        with:
+          grok-api-key: ${{ secrets.GROK_API_KEY }}
