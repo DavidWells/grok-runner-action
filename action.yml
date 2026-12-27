@@ -18,7 +18,7 @@ inputs:
   model:
     description: 'Model id from GET /v1/models. Empty uses the account default'
     required: false
-    default: ''
+    default: 'grok-4.7'
   wait-minutes:
     description: 'How long to wait for the agent. It keeps running after that, but its result is not posted'
     required: false

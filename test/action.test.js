@@ -50,6 +50,10 @@ test('missing key fails with the secret to add', () => {
   assert.match(stdout, '::error::grok-api-key is empty. Add the GROK_API_KEY secret')
 })
 
+test('agents run on a Grok model by default, which plans include', () => {
+  assert.is(action.inputs.model.default, 'grok-4.7')
+})
+
 test('template passes known inputs and outlasts the wait', () => {
   const { grok } = template.jobs
   const [step] = grok.steps
