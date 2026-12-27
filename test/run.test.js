@@ -253,14 +253,14 @@ test('PR that cannot be opened is reported with the finished work', async () => 
   const { outcome, finalComment } = await runAction('issues', issueEvent, {
     github: {
       'GET /repos/o/r/pulls': [[200, []]],
-      'POST /repos/o/r/pulls': [[403, { message: 'GitHub Actions is not permitted to create pull requests' }]],
+      'POST /repos/o/r/pulls': [[422, { message: 'Validation Failed', errors: [{ code: 'custom', message: 'not all refs are readable' }] }]],
     },
     agents: pushedWithoutPR,
   })
   assert.is(outcome.status, 'FINISHED')
   assert.match(finalComment, 'Added CHANGELOG.md.')
   assert.match(finalComment, 'cursor/changelog')
-  assert.match(finalComment, 'not permitted to create pull requests')
+  assert.match(finalComment, 'Validation Failed (not all refs are readable)')
 })
 
 test.run()

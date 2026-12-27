@@ -56,7 +56,9 @@ function createApi(baseUrl, token) {
     if (response.ok) return data
 
     const code = data?.error?.code || data?.code || `http_${response.status}`
-    const detail = data?.error?.message || data?.message || response.statusText
+    // GitHub puts the reason for a "Validation Failed" in errors
+    const reasons = (data?.errors || []).map((/** @type {any} */ { message }) => message).filter(Boolean).join(', ')
+    const detail = (data?.error?.message || data?.message || response.statusText) + (reasons && ` (${reasons})`)
     throw new ApiError(`${method} ${path} failed with ${response.status} ${code}: ${detail}`, response.status, code)
   }
 }

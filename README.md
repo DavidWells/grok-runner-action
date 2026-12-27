@@ -2,7 +2,7 @@
 
 Starts a [Grok Build](https://docs.grok.com/build/agents-window/cloud-agent) (formerly Cursor) cloud agent when someone mentions `@grok` on an Issue or PR, then posts its reply and pull request on the thread.
 
-The agent runs on Grok Build's machines. The action starts it, waits, and reports, so it needs no checkout and only comment permissions.
+The agent runs on Grok Build's machines. The action starts it, waits, and reports, so it needs no checkout and never writes code itself. If the agent pushes a branch without opening a PR, the action opens it, which needs "Allow GitHub Actions to create and approve pull requests" in the repo's Actions settings.
 
 ## Setup
 
