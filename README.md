@@ -39,7 +39,7 @@ Owners, members and collaborators of the repo. Bots can't, and PRs from forks ar
 | Input | Default | Description |
 | --- | --- | --- |
 | `grok-api-key` | required | Grok Build API key. The agent runs on and bills to its account |
-| `github-token` | `github.token` | Reads PRs, writes comments |
+| `github-token` | `github.token` | Reads PRs, writes comments, opens the PR if the agent didn't |
 | `model` | `''` | Model id from `GET https://api.cursor.com/v1/models`. Empty uses the account default |
 | `wait-minutes` | `50` | How long to wait. The agent keeps going after that, but its result isn't posted. Keep the job's `timeout-minutes` higher |
 

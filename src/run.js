@@ -7,6 +7,8 @@ const { readTrigger } = require('./trigger')
 
 const FINAL_STATUSES = ['FINISHED', 'ERROR', 'CANCELLED', 'EXPIRED']
 const COMMENTS_PER_PAGE = 100
+// GitHub rejects PR titles over 256 characters
+const MAX_TITLE_LENGTH = 256
 
 /**
  * @typedef {Object} RunOptions
@@ -109,12 +111,35 @@ async function waitForRun(agents, { agent, run }, { deadline, pollMs }) {
 /**
  * @param {any} run
  * @param {string} repoFullName
- * @returns {string}
+ * @returns {{ branch?: string, prUrl?: string }|undefined} The branch the agent last pushed here
  */
-function pullRequestUrl(run, repoFullName) {
+function pushedBranch(run, repoFullName) {
   const branches = run.git?.branches || []
-  const ours = branches.filter((/** @type {any} */ branch) => branch.prUrl && branch.repoUrl?.endsWith(`/${repoFullName}`))
-  return ours.length ? ours[ours.length - 1].prUrl : ''
+  const ours = branches.filter((/** @type {any} */ { repoUrl }) => repoUrl?.endsWith(`/${repoFullName}`))
+  return ours.findLast((/** @type {any} */ { prUrl }) => prUrl) || ours[ours.length - 1]
+}
+
+/**
+ * Open a PR for a pushed branch, unless it has one.
+ * @param {ReturnType<typeof createApi>} github
+ * @param {import('./trigger').Trigger} trigger
+ * @param {any} repository
+ * @param {string} branch
+ * @param {string} description
+ * @returns {Promise<string>} Its url
+ */
+async function ensurePullRequest(github, trigger, repository, branch, description) {
+  const pullsPath = `/repos/${repository.full_name}/pulls`
+  const head = encodeURIComponent(`${repository.full_name.split('/')[0]}:${branch}`)
+  const [existing] = await github('GET', `${pullsPath}?state=all&head=${head}`)
+  if (existing) return existing.html_url
+  const { html_url: url } = await github('POST', pullsPath, {
+    title: trigger.subject?.title || trigger.request.trim().split('\n')[0].slice(0, MAX_TITLE_LENGTH),
+    head: branch,
+    base: repository.default_branch,
+    body: [description, trigger.number && `Closes #${trigger.number}`].filter(Boolean).join('\n\n'),
+  })
+  return url
 }
 
 /**
@@ -161,11 +186,22 @@ async function run({ eventName, payload, githubToken, apiKey, model, runUrl, git
   log(`Agent: ${agent.url}`)
   const comment = await postComment(startedComment(agent, runUrl))
   const finalRun = await waitForRun(agents, started, timing)
+  const pushed = pushedBranch(finalRun, repository.full_name)
   const outcome = {
     status: finalRun.status,
     agentUrl: agent.url,
-    prUrl: pullRequestUrl(finalRun, repository.full_name),
+    prUrl: pushed?.prUrl || '',
     result: finalRun.result || '',
+  }
+  // Cloud agents can finish without opening the PR that autoCreatePR asks for
+  if (finalRun.status === 'FINISHED' && !trigger.isPR && pushed?.branch && !pushed.prUrl) {
+    try {
+      outcome.prUrl = await ensurePullRequest(github, trigger, repository, pushed.branch, outcome.result)
+    } catch (error) {
+      const problem = `Couldn't open a pull request for \`${pushed.branch}\`: ${/** @type {Error} */ (error).message}`
+      log(problem)
+      outcome.result = `${problem}\n\n${outcome.result}`
+    }
   }
   if (comment) {
     await github('PATCH', `${repoPath}/issues/comments/${comment.id}`, { body: finishedComment(agent, outcome, runUrl) })

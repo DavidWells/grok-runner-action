@@ -206,4 +206,61 @@ test('dispatch runs without commenting', async () => {
   assert.is(githubApi.requests.length, 0)
 })
 
+const pushedOnly = { ...finished, git: { branches: [{ repoUrl: 'github.com/o/r', branch: 'cursor/changelog' }] } }
+const pushedWithoutPR = { [`GET /v1/agents/${AGENT}/runs/run-1`]: /** @type {Array<[number, unknown]>} */ ([[200, pushedOnly]]) }
+
+test('opens the PR when the agent pushed a branch without one', async () => {
+  const { outcome, githubApi, finalComment } = await runAction('issues', issueEvent, {
+    github: {
+      'GET /repos/o/r/pulls': [[200, []]],
+      'POST /repos/o/r/pulls': [[201, { html_url: 'https://github.com/o/r/pull/8' }]],
+    },
+    agents: pushedWithoutPR,
+  })
+  const { body } = githubApi.sent('POST /repos/o/r/pulls')[0]
+  assert.is(body.title, 'Add a changelog')
+  assert.is(body.head, 'cursor/changelog')
+  assert.is(body.base, 'main')
+  assert.match(body.body, 'Added CHANGELOG.md.')
+  assert.match(body.body, 'Closes #7')
+  assert.is(outcome.prUrl, 'https://github.com/o/r/pull/8')
+  assert.match(finalComment, 'https://github.com/o/r/pull/8')
+})
+
+test('follow-up reuses the PR its branch already has', async () => {
+  const { outcome, githubApi } = await runAction('issues', issueEvent, {
+    github: { 'GET /repos/o/r/pulls': [[200, [{ html_url: 'https://github.com/o/r/pull/8' }]]] },
+    agents: pushedWithoutPR,
+  })
+  assert.is(githubApi.sent('POST /repos/o/r/pulls').length, 0)
+  assert.is(outcome.prUrl, 'https://github.com/o/r/pull/8')
+})
+
+test('dispatch opens the PR titled by the first line of the request', async () => {
+  const { githubApi } = await runAction('workflow_dispatch', { inputs: { trigger_text: 'add a changelog\nwith dates' }, sender, repository }, {
+    github: {
+      'GET /repos/o/r/pulls': [[200, []]],
+      'POST /repos/o/r/pulls': [[201, { html_url: 'https://github.com/o/r/pull/8' }]],
+    },
+    agents: pushedWithoutPR,
+  })
+  const { body } = githubApi.sent('POST /repos/o/r/pulls')[0]
+  assert.is(body.title, 'add a changelog')
+  assert.not.match(body.body, 'Closes')
+})
+
+test('PR that cannot be opened is reported with the finished work', async () => {
+  const { outcome, finalComment } = await runAction('issues', issueEvent, {
+    github: {
+      'GET /repos/o/r/pulls': [[200, []]],
+      'POST /repos/o/r/pulls': [[403, { message: 'GitHub Actions is not permitted to create pull requests' }]],
+    },
+    agents: pushedWithoutPR,
+  })
+  assert.is(outcome.status, 'FINISHED')
+  assert.match(finalComment, 'Added CHANGELOG.md.')
+  assert.match(finalComment, 'cursor/changelog')
+  assert.match(finalComment, 'not permitted to create pull requests')
+})
+
 test.run()
