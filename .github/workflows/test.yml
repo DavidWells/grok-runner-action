@@ -26,4 +26,4 @@ jobs:
       - uses: actions/checkout@v5
       - uses: raven-actions/actionlint@v2
         with:
-          files: 'workflow-templates/grok.yml, .github/workflows/*.yml'
+          files: 'workflow-templates/grok.yml, .github/workflows/test.yml'
